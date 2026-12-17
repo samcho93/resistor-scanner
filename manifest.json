@@ -1,0 +1,18 @@
+{
+  "name": "색띠 저항 스캐너 (4색/5색)",
+  "short_name": "저항 스캐너",
+  "description": "카메라로 4색·5색 저항 색띠를 인식하여 저항값을 계산하는 PWA 웹앱",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

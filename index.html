@@ -1,0 +1,1060 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="저항 스캐너" />
+  <title>색띠 저항 스캐너 (4색 / 5색 PWA)</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/svg+xml" href="icon.svg" />
+  <link rel="apple-touch-icon" href="icon.svg" />
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --card-hover: #334155;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --success: #22c55e;
+      --danger: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+      background-color: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    header {
+      padding: 14px 18px;
+      background: rgba(15, 23, 42, 0.92);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      backdrop-filter: blur(8px);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+
+    .brand-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+    }
+
+    .mode-toggle {
+      display: flex;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 3px;
+      gap: 3px;
+    }
+
+    .mode-btn {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #0f172a;
+    }
+
+    main {
+      width: 100%;
+      max-width: 680px;
+      margin: 0 auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      flex: 1;
+    }
+
+    .install-banner {
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: linear-gradient(90deg, #0c4a6e, #1e293b);
+      border: 1px solid #0284c7;
+      padding: 10px 14px;
+      border-radius: 12px;
+      font-size: 0.85rem;
+    }
+
+    .install-banner button {
+      background: var(--accent);
+      color: #0f172a;
+      border: none;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    /* Camera viewport */
+    .camera-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .viewport {
+      position: relative;
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      background: #020617;
+      overflow: hidden;
+    }
+
+    video, #previewCanvas {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    #previewCanvas {
+      display: none;
+    }
+
+    .guide-overlay {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .guide-box {
+      position: relative;
+      width: 78%;
+      height: 22%;
+      border: 2px dashed rgba(56, 189, 248, 0.9);
+      border-radius: 12px;
+      box-shadow: 0 0 0 9999px rgba(2, 6, 23, 0.45);
+      display: flex;
+      align-items: center;
+      justify-content: space-around;
+    }
+
+    .guide-line {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      height: 1px;
+      background: rgba(56, 189, 248, 0.45);
+    }
+
+    .sample-marker {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      background: rgba(56, 189, 248, 0.5);
+      z-index: 2;
+    }
+
+    .guide-tip {
+      margin-top: 10px;
+      background: rgba(15, 23, 42, 0.8);
+      color: #e2e8f0;
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+    }
+
+    .camera-controls {
+      padding: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+      justify-content: space-between;
+      border-top: 1px solid var(--border);
+    }
+
+    .btn-group {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button.ctrl-btn, label.ctrl-btn {
+      background: #0f172a;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: background 0.15s, border-color 0.15s;
+    }
+
+    button.ctrl-btn:hover, label.ctrl-btn:hover {
+      background: var(--card-hover);
+    }
+
+    button.ctrl-btn.primary {
+      background: var(--accent);
+      color: #0f172a;
+      border-color: var(--accent);
+    }
+
+    button.ctrl-btn.primary:hover {
+      background: #7dd3fc;
+    }
+
+    button.ctrl-btn.active {
+      border-color: var(--success);
+      color: #86efac;
+      background: rgba(34, 197, 94, 0.12);
+    }
+
+    input[type="file"] {
+      display: none;
+    }
+
+    /* Result card */
+    .result-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .result-top {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .resistance-value {
+      font-size: 2rem;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--accent);
+    }
+
+    .tolerance-badge {
+      font-size: 0.9rem;
+      font-weight: 600;
+      color: #e2e8f0;
+      background: #0f172a;
+      border: 1px solid var(--border);
+      padding: 5px 10px;
+      border-radius: 8px;
+    }
+
+    .range-text {
+      font-size: 0.82rem;
+      color: var(--muted);
+    }
+
+    .resistor-svg-wrap {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 10px;
+      display: flex;
+      justify-content: center;
+    }
+
+    .bands-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+      gap: 8px;
+    }
+
+    .band-chip {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px 8px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      transition: transform 0.1s, border-color 0.2s;
+    }
+
+    .band-chip:hover, .band-chip.selected {
+      border-color: var(--accent);
+      transform: translateY(-1px);
+    }
+
+    .band-label {
+      font-size: 0.72rem;
+      color: var(--muted);
+    }
+
+    .band-swatch {
+      width: 34px;
+      height: 18px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .band-color-name {
+      font-size: 0.84rem;
+      font-weight: 700;
+    }
+
+    /* Color picker panel */
+    .picker-panel {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      display: none;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .picker-panel.open {
+      display: flex;
+    }
+
+    .picker-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .picker-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(74px, 1fr));
+      gap: 6px;
+    }
+
+    .color-option {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 7px 4px;
+      background: var(--card);
+      color: var(--text);
+      font-size: 0.76rem;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .color-option:hover {
+      border-color: var(--accent);
+    }
+
+    .color-dot {
+      width: 22px;
+      height: 12px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.3);
+    }
+
+    /* History */
+    .history-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px 16px;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      font-size: 0.92rem;
+      font-weight: 700;
+    }
+
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      cursor: pointer;
+    }
+
+    .history-item:hover {
+      border-color: var(--accent);
+    }
+
+    .history-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .history-val {
+      font-weight: 700;
+      font-size: 0.95rem;
+    }
+
+    .history-sub {
+      font-size: 0.75rem;
+      color: var(--muted);
+    }
+
+    .mini-bands {
+      display: flex;
+      gap: 3px;
+    }
+
+    .mini-band {
+      width: 10px;
+      height: 22px;
+      border-radius: 3px;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+    }
+
+    .del-btn {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 1rem;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+
+    .del-btn:hover {
+      color: var(--danger);
+    }
+
+    .empty-msg {
+      color: var(--muted);
+      font-size: 0.82rem;
+      text-align: center;
+      padding: 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <span>색띠 저항 스캐너</span>
+    </div>
+    <div class="mode-toggle" role="group" aria-label="저항 색띠 수 선택">
+      <button class="mode-btn active" id="mode4Btn">4색</button>
+      <button class="mode-btn" id="mode5Btn">5색</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="install-banner" id="installBanner">
+      <span>홈 화면에 추가하여 앱처럼 빠르게 사용할 수 있습니다.</span>
+      <button id="installBtn">설치</button>
+    </div>
+
+    <section class="camera-card">
+      <div class="viewport">
+        <video id="video" playsinline autoplay muted></video>
+        <canvas id="previewCanvas"></canvas>
+        <div class="guide-overlay">
+          <div class="guide-box" id="guideBox">
+            <div class="guide-line"></div>
+          </div>
+          <div class="guide-tip" id="statusTip">저항을 점선 박스 안에 가로로 맞춰 주세요</div>
+        </div>
+      </div>
+      <div class="camera-controls">
+        <div class="btn-group">
+          <button class="ctrl-btn primary" id="startCamBtn">카메라 켜기</button>
+          <button class="ctrl-btn" id="scanNowBtn" disabled>색상 읽기</button>
+          <button class="ctrl-btn" id="autoScanBtn" disabled>자동: OFF</button>
+        </div>
+        <div class="btn-group">
+          <button class="ctrl-btn" id="torchBtn" style="display:none;">플래시</button>
+          <label class="ctrl-btn" for="fileInput">사진 업로드</label>
+          <input type="file" id="fileInput" accept="image/*" />
+        </div>
+      </div>
+    </section>
+
+    <section class="result-card">
+      <div class="result-top">
+        <div>
+          <div class="resistance-value" id="resistanceValue">10 kΩ</div>
+          <div class="range-text" id="rangeText">허용 범위: 9.5 kΩ ~ 10.5 kΩ</div>
+        </div>
+        <div class="tolerance-badge" id="toleranceBadge">±5%</div>
+      </div>
+
+      <div class="resistor-svg-wrap">
+        <svg id="resistorSvg" viewBox="0 0 360 80" width="100%" height="76" aria-label="저항 색띠 미리보기">
+          <line x1="10" y1="40" x2="70" y2="40" stroke="#cbd5e1" stroke-width="8" stroke-linecap="round" />
+          <line x1="290" y1="40" x2="350" y2="40" stroke="#cbd5e1" stroke-width="8" stroke-linecap="round" />
+          <rect x="65" y="14" width="230" height="52" rx="18" fill="#e5c896" stroke="#b69158" stroke-width="2" />
+          <g id="svgBands"></g>
+        </svg>
+      </div>
+
+      <div class="bands-grid" id="bandsGrid"></div>
+
+      <div class="picker-panel" id="pickerPanel">
+        <div class="picker-header">
+          <span id="pickerTitle">색띠 색상 선택</span>
+          <button class="ctrl-btn" id="closePickerBtn" style="padding:4px 10px;font-size:0.78rem;">닫기</button>
+        </div>
+        <div class="picker-grid" id="pickerGrid"></div>
+      </div>
+
+      <div style="display:flex;gap:8px;justify-content:flex-end;">
+        <button class="ctrl-btn" id="reverseBtn">방향 반전</button>
+        <button class="ctrl-btn primary" id="saveBtn">기록 저장</button>
+      </div>
+    </section>
+
+    <section class="history-card">
+      <div class="history-header">
+        <span>최근 측정 기록</span>
+        <button class="ctrl-btn" id="clearHistoryBtn" style="padding:4px 10px;font-size:0.76rem;">전체 삭제</button>
+      </div>
+      <div class="history-list" id="historyList"></div>
+    </section>
+  </main>
+
+  <canvas id="workCanvas" style="display:none;"></canvas>
+
+  <script>
+    // Standard resistor color definitions
+    const COLORS = {
+      black:  { name: "검정", hex: "#111111", rgb: [20, 20, 20], digit: 0, mult: 1, tol: null },
+      brown:  { name: "갈색", hex: "#7c3f1d", rgb: [124, 63, 29], digit: 1, mult: 10, tol: 1 },
+      red:    { name: "빨강", hex: "#dc2626", rgb: [215, 38, 38], digit: 2, mult: 100, tol: 2 },
+      orange: { name: "주황", hex: "#f97316", rgb: [240, 115, 22], digit: 3, mult: 1000, tol: null },
+      yellow: { name: "노랑", hex: "#eab308", rgb: [234, 195, 20], digit: 4, mult: 10000, tol: null },
+      green:  { name: "초록", hex: "#16a34a", rgb: [30, 160, 74], digit: 5, mult: 100000, tol: 0.5 },
+      blue:   { name: "파랑", hex: "#2563eb", rgb: [37, 99, 235], digit: 6, mult: 1000000, tol: 0.25 },
+      violet: { name: "보라", hex: "#7c3aed", rgb: [124, 58, 237], digit: 7, mult: 10000000, tol: 0.1 },
+      gray:   { name: "회색", hex: "#64748b", rgb: [125, 130, 140], digit: 8, mult: 100000000, tol: 0.05 },
+      white:  { name: "흰색", hex: "#f1f5f9", rgb: [240, 240, 240], digit: 9, mult: 1000000000, tol: null },
+      gold:   { name: "금색", hex: "#d4af37", rgb: [204, 168, 60], digit: null, mult: 0.1, tol: 5 },
+      silver: { name: "은색", hex: "#cbd5e1", rgb: [190, 195, 205], digit: null, mult: 0.01, tol: 10 }
+    };
+
+    const DIGIT_KEYS = ["black","brown","red","orange","yellow","green","blue","violet","gray","white"];
+    const MULT_KEYS = ["black","brown","red","orange","yellow","green","blue","violet","gray","white","gold","silver"];
+    const TOL_KEYS = ["brown","red","green","blue","violet","gray","gold","silver"];
+
+    let bandMode = 4;
+    let selectedBands = ["brown", "black", "orange", "gold"];
+    let editingIndex = null;
+    let stream = null;
+    let autoScanTimer = null;
+    let torchOn = false;
+    let deferredPrompt = null;
+
+    const video = document.getElementById("video");
+    const previewCanvas = document.getElementById("previewCanvas");
+    const workCanvas = document.getElementById("workCanvas");
+    const guideBox = document.getElementById("guideBox");
+    const statusTip = document.getElementById("statusTip");
+    const startCamBtn = document.getElementById("startCamBtn");
+    const scanNowBtn = document.getElementById("scanNowBtn");
+    const autoScanBtn = document.getElementById("autoScanBtn");
+    const torchBtn = document.getElementById("torchBtn");
+    const fileInput = document.getElementById("fileInput");
+
+    // PWA Service Worker & Install prompt
+    if ("serviceWorker" in navigator) {
+      window.addEventListener("load", () => {
+        navigator.serviceWorker.register("./sw.js").catch(() => {});
+      });
+    }
+
+    window.addEventListener("beforeinstallprompt", (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      document.getElementById("installBanner").style.display = "flex";
+    });
+
+    document.getElementById("installBtn").addEventListener("click", async () => {
+      if (!deferredPrompt) return;
+      deferredPrompt.prompt();
+      await deferredPrompt.userChoice;
+      deferredPrompt = null;
+      document.getElementById("installBanner").style.display = "none";
+    });
+
+    // RGB -> CIELAB conversion for better illumination invariance
+    function rgbToLab(r, g, b) {
+      let [sr, sg, sb] = [r, g, b].map(v => {
+        v /= 255;
+        return v > 0.04045 ? Math.pow((v + 0.055) / 1.055, 2.4) : v / 12.92;
+      });
+      let x = (sr * 0.4124 + sg * 0.3576 + sb * 0.1805) / 0.95047;
+      let y = (sr * 0.2126 + sg * 0.7152 + sb * 0.0722) / 1.00000;
+      let z = (sr * 0.0193 + sg * 0.1192 + sb * 0.9505) / 1.08883;
+      [x, y, z] = [x, y, z].map(v => v > 0.008856 ? Math.pow(v, 1 / 3) : (7.787 * v) + 16 / 116);
+      return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+    }
+
+    function labDistance(a, b) {
+      // Slightly lower weight on lightness (L) to tolerate shadows/highlights
+      return Math.sqrt(
+        0.55 * Math.pow(a[0] - b[0], 2) +
+        Math.pow(a[1] - b[1], 2) +
+        Math.pow(a[2] - b[2], 2)
+      );
+    }
+
+    const COLOR_LAB = {};
+    for (const [key, val] of Object.entries(COLORS)) {
+      COLOR_LAB[key] = rgbToLab(...val.rgb);
+    }
+
+    function matchClosestColor(rgb, allowedKeys) {
+      const targetLab = rgbToLab(...rgb);
+      let bestKey = allowedKeys[0];
+      let minDist = Infinity;
+      for (const k of allowedKeys) {
+        const d = labDistance(targetLab, COLOR_LAB[k]);
+        if (d < minDist) {
+          minDist = d;
+          bestKey = k;
+        }
+      }
+      return bestKey;
+    }
+
+    function updateGuideMarkers() {
+      guideBox.querySelectorAll(".sample-marker").forEach(el => el.remove());
+      for (let i = 0; i < bandMode; i++) {
+        const dot = document.createElement("div");
+        dot.className = "sample-marker";
+        guideBox.appendChild(dot);
+      }
+    }
+
+    function setMode(mode) {
+      bandMode = mode;
+      document.getElementById("mode4Btn").classList.toggle("active", mode === 4);
+      document.getElementById("mode5Btn").classList.toggle("active", mode === 5);
+      if (mode === 4 && selectedBands.length !== 4) {
+        selectedBands = [selectedBands[0] || "brown", selectedBands[1] || "black", selectedBands[2] || "orange", selectedBands[selectedBands.length - 1] || "gold"];
+      } else if (mode === 5 && selectedBands.length !== 5) {
+        selectedBands = [selectedBands[0] || "brown", selectedBands[1] || "black", "black", selectedBands[2] || "red", selectedBands[3] || "brown"];
+      }
+      editingIndex = null;
+      document.getElementById("pickerPanel").classList.remove("open");
+      updateGuideMarkers();
+      renderAll();
+    }
+
+    document.getElementById("mode4Btn").addEventListener("click", () => setMode(4));
+    document.getElementById("mode5Btn").addEventListener("click", () => setMode(5));
+
+    function getBandMeta(idx) {
+      if (bandMode === 4) {
+        if (idx === 0) return { label: "1번째 자리", allowed: DIGIT_KEYS };
+        if (idx === 1) return { label: "2번째 자리", allowed: DIGIT_KEYS };
+        if (idx === 2) return { label: "승수 (배수)", allowed: MULT_KEYS };
+        return { label: "허용 오차", allowed: TOL_KEYS };
+      } else {
+        if (idx === 0) return { label: "1번째 자리", allowed: DIGIT_KEYS };
+        if (idx === 1) return { label: "2번째 자리", allowed: DIGIT_KEYS };
+        if (idx === 2) return { label: "3번째 자리", allowed: DIGIT_KEYS };
+        if (idx === 3) return { label: "승수 (배수)", allowed: MULT_KEYS };
+        return { label: "허용 오차", allowed: TOL_KEYS };
+      }
+    }
+
+    function formatOhms(ohms) {
+      if (ohms >= 1e9) return `${parseFloat((ohms / 1e9).toFixed(3))} GΩ`;
+      if (ohms >= 1e6) return `${parseFloat((ohms / 1e6).toFixed(3))} MΩ`;
+      if (ohms >= 1e3) return `${parseFloat((ohms / 1e3).toFixed(3))} kΩ`;
+      if (ohms >= 1) return `${parseFloat(ohms.toFixed(2))} Ω`;
+      return `${parseFloat(ohms.toFixed(3))} Ω`;
+    }
+
+    function calculateResistance() {
+      let base = 0;
+      let mult = 1;
+      let tol = 5;
+      if (bandMode === 4) {
+        const d1 = COLORS[selectedBands[0]].digit ?? 0;
+        const d2 = COLORS[selectedBands[1]].digit ?? 0;
+        base = d1 * 10 + d2;
+        mult = COLORS[selectedBands[2]].mult ?? 1;
+        tol = COLORS[selectedBands[3]].tol ?? 5;
+      } else {
+        const d1 = COLORS[selectedBands[0]].digit ?? 0;
+        const d2 = COLORS[selectedBands[1]].digit ?? 0;
+        const d3 = COLORS[selectedBands[2]].digit ?? 0;
+        base = d1 * 100 + d2 * 10 + d3;
+        mult = COLORS[selectedBands[3]].mult ?? 1;
+        tol = COLORS[selectedBands[4]].tol ?? 1;
+      }
+      const value = base * mult;
+      return { value, tol };
+    }
+
+    function renderAll() {
+      const { value, tol } = calculateResistance();
+      document.getElementById("resistanceValue").textContent = formatOhms(value);
+      document.getElementById("toleranceBadge").textContent = `±${tol}%`;
+      const minV = value * (1 - tol / 100);
+      const maxV = value * (1 + tol / 100);
+      document.getElementById("rangeText").textContent = `허용 범위: ${formatOhms(minV)} ~ ${formatOhms(maxV)}`;
+
+      // Render SVG bands
+      const svgBands = document.getElementById("svgBands");
+      svgBands.innerHTML = "";
+      const positions = bandMode === 4 ? [98, 138, 178, 242] : [92, 126, 160, 194, 244];
+      selectedBands.forEach((key, i) => {
+        const rect = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+        rect.setAttribute("x", positions[i]);
+        rect.setAttribute("y", "14");
+        rect.setAttribute("width", "16");
+        rect.setAttribute("height", "52");
+        rect.setAttribute("fill", COLORS[key].hex);
+        rect.setAttribute("stroke", "rgba(0,0,0,0.2)");
+        rect.setAttribute("stroke-width", "1");
+        svgBands.appendChild(rect);
+      });
+
+      // Render band chips
+      const bandsGrid = document.getElementById("bandsGrid");
+      bandsGrid.innerHTML = "";
+      selectedBands.forEach((key, i) => {
+        const meta = getBandMeta(i);
+        const chip = document.createElement("button");
+        chip.className = "band-chip" + (editingIndex === i ? " selected" : "");
+        chip.innerHTML = `
+          <span class="band-label">${meta.label}</span>
+          <span class="band-swatch" style="background:${COLORS[key].hex};"></span>
+          <span class="band-color-name">${COLORS[key].name}</span>
+        `;
+        chip.addEventListener("click", () => openPicker(i));
+        bandsGrid.appendChild(chip);
+      });
+    }
+
+    function openPicker(index) {
+      editingIndex = index;
+      const meta = getBandMeta(index);
+      document.getElementById("pickerTitle").textContent = `${meta.label} 색상 선택`;
+      const grid = document.getElementById("pickerGrid");
+      grid.innerHTML = "";
+      meta.allowed.forEach(k => {
+        const btn = document.createElement("button");
+        btn.className = "color-option";
+        btn.innerHTML = `
+          <span class="color-dot" style="background:${COLORS[k].hex};"></span>
+          <span>${COLORS[k].name}</span>
+        `;
+        btn.addEventListener("click", () => {
+          selectedBands[index] = k;
+          renderAll();
+          document.getElementById("pickerPanel").classList.remove("open");
+          editingIndex = null;
+          renderAll();
+        });
+        grid.appendChild(btn);
+      });
+      document.getElementById("pickerPanel").classList.add("open");
+      renderAll();
+    }
+
+    document.getElementById("closePickerBtn").addEventListener("click", () => {
+      editingIndex = null;
+      document.getElementById("pickerPanel").classList.remove("open");
+      renderAll();
+    });
+
+    document.getElementById("reverseBtn").addEventListener("click", () => {
+      selectedBands.reverse();
+      // Ensure valid tolerance/digit fallbacks
+      selectedBands = selectedBands.map((k, i) => {
+        const allowed = getBandMeta(i).allowed;
+        return allowed.includes(k) ? k : allowed[0];
+      });
+      renderAll();
+    });
+
+    // Camera handling
+    async function startCamera() {
+      try {
+        if (stream) {
+          stream.getTracks().forEach(t => t.stop());
+        }
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { ideal: "environment" },
+            width: { ideal: 1280 },
+            height: { ideal: 960 }
+          },
+          audio: false
+        });
+        previewCanvas.style.display = "none";
+        video.style.display = "block";
+        video.srcObject = stream;
+        startCamBtn.textContent = "카메라 재시작";
+        scanNowBtn.disabled = false;
+        autoScanBtn.disabled = false;
+        statusTip.textContent = "점선 안에 저항 색띠를 맞춘 뒤 [색상 읽기]를 누르세요";
+
+        const track = stream.getVideoTracks()[0];
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        torchBtn.style.display = caps.torch ? "inline-flex" : "none";
+      } catch (err) {
+        statusTip.textContent = "카메라 권한이 필요하거나 지원되지 않습니다. 사진 업로드를 이용해 주세요.";
+      }
+    }
+
+    startCamBtn.addEventListener("click", startCamera);
+
+    torchBtn.addEventListener("click", async () => {
+      if (!stream) return;
+      const track = stream.getVideoTracks()[0];
+      torchOn = !torchOn;
+      try {
+        await track.applyConstraints({ advanced: [{ torch: torchOn }] });
+        torchBtn.classList.toggle("active", torchOn);
+      } catch (_) {}
+    });
+
+    function sampleAverageRGB(ctx, cx, cy, halfW, halfH) {
+      const data = ctx.getImageData(
+        Math.max(0, Math.floor(cx - halfW)),
+        Math.max(0, Math.floor(cy - halfH)),
+        Math.max(1, Math.floor(halfW * 2)),
+        Math.max(1, Math.floor(halfH * 2))
+      ).data;
+      let r = 0, g = 0, b = 0, count = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        r += data[i];
+        g += data[i + 1];
+        b += data[i + 2];
+        count++;
+      }
+      return count ? [r / count, g / count, b / count] : [0, 0, 0];
+    }
+
+    function readColorsFromSource(sourceEl, srcW, srcH) {
+      workCanvas.width = srcW;
+      workCanvas.height = srcH;
+      const ctx = workCanvas.getContext("2d", { willReadFrequently: true });
+      ctx.drawImage(sourceEl, 0, 0, srcW, srcH);
+
+      // Guide box is 78% wide, 22% high centered
+      const boxW = srcW * 0.78;
+      const boxLeft = (srcW - boxW) / 2;
+      const centerY = srcH * 0.5;
+      const halfH = Math.max(4, srcH * 0.035);
+      const halfW = Math.max(4, boxW * 0.035);
+
+      const newBands = [];
+      for (let i = 0; i < bandMode; i++) {
+        const cx = boxLeft + ((i + 0.5) / bandMode) * boxW;
+        const avgRgb = sampleAverageRGB(ctx, cx, centerY, halfW, halfH);
+        const allowed = getBandMeta(i).allowed;
+        newBands.push(matchClosestColor(avgRgb, allowed));
+      }
+
+      selectedBands = newBands;
+      renderAll();
+      statusTip.textContent = "색상 판독 완료! 다르면 아래 색띠를 눌러 수정하세요.";
+    }
+
+    scanNowBtn.addEventListener("click", () => {
+      if (previewCanvas.style.display === "block") {
+        readColorsFromSource(previewCanvas, previewCanvas.width, previewCanvas.height);
+      } else if (video.videoWidth > 0) {
+        readColorsFromSource(video, video.videoWidth, video.videoHeight);
+      }
+    });
+
+    autoScanBtn.addEventListener("click", () => {
+      if (autoScanTimer) {
+        clearInterval(autoScanTimer);
+        autoScanTimer = null;
+        autoScanBtn.textContent = "자동: OFF";
+        autoScanBtn.classList.remove("active");
+      } else {
+        autoScanBtn.textContent = "자동: ON";
+        autoScanBtn.classList.add("active");
+        autoScanTimer = setInterval(() => {
+          if (video.videoWidth > 0 && video.style.display !== "none") {
+            readColorsFromSource(video, video.videoWidth, video.videoHeight);
+          }
+        }, 700);
+      }
+    });
+
+    // Image upload fallback
+    fileInput.addEventListener("change", (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const img = new Image();
+      img.onload = () => {
+        if (autoScanTimer) {
+          clearInterval(autoScanTimer);
+          autoScanTimer = null;
+          autoScanBtn.textContent = "자동: OFF";
+          autoScanBtn.classList.remove("active");
+        }
+        video.style.display = "none";
+        previewCanvas.style.display = "block";
+        previewCanvas.width = img.width;
+        previewCanvas.height = img.height;
+        const pctx = previewCanvas.getContext("2d");
+        pctx.drawImage(img, 0, 0);
+        scanNowBtn.disabled = false;
+        readColorsFromSource(previewCanvas, img.width, img.height);
+      };
+      img.src = URL.createObjectURL(file);
+    });
+
+    // History management
+    const STORAGE_KEY = "resistor_scanner_history_v1";
+
+    function loadHistory() {
+      try {
+        return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(list) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+    }
+
+    function renderHistory() {
+      const list = loadHistory();
+      const container = document.getElementById("historyList");
+      container.innerHTML = "";
+      if (list.length === 0) {
+        container.innerHTML = `<div class="empty-msg">저장된 측정 기록이 없습니다.</div>`;
+        return;
+      }
+      list.forEach((item, idx) => {
+        const row = document.createElement("div");
+        row.className = "history-item";
+        const miniBandsHtml = item.bands.map(k => `<span class="mini-band" style="background:${COLORS[k].hex};"></span>`).join("");
+        row.innerHTML = `
+          <div style="display:flex;align-items:center;gap:10px;">
+            <div class="mini-bands">${miniBandsHtml}</div>
+            <div class="history-meta">
+              <span class="history-val">${item.formatted} (±${item.tol}%)</span>
+              <span class="history-sub">${item.mode}색 · ${item.time}</span>
+            </div>
+          </div>
+          <button class="del-btn" title="삭제">✕</button>
+        `;
+        row.addEventListener("click", (e) => {
+          if (e.target.classList.contains("del-btn")) {
+            e.stopPropagation();
+            const updated = loadHistory();
+            updated.splice(idx, 1);
+            saveHistory(updated);
+            renderHistory();
+            return;
+          }
+          bandMode = item.mode;
+          selectedBands = [...item.bands];
+          document.getElementById("mode4Btn").classList.toggle("active", bandMode === 4);
+          document.getElementById("mode5Btn").classList.toggle("active", bandMode === 5);
+          updateGuideMarkers();
+          renderAll();
+        });
+        container.appendChild(row);
+      });
+    }
+
+    document.getElementById("saveBtn").addEventListener("click", () => {
+      const { value, tol } = calculateResistance();
+      const list = loadHistory();
+      list.unshift({
+        mode: bandMode,
+        bands: [...selectedBands],
+        formatted: formatOhms(value),
+        tol,
+        time: new Date().toLocaleString("ko-KR", { month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" })
+      });
+      saveHistory(list.slice(0, 20));
+      renderHistory();
+    });
+
+    document.getElementById("clearHistoryBtn").addEventListener("click", () => {
+      saveHistory([]);
+      renderHistory();
+    });
+
+    // Init
+    updateGuideMarkers();
+    renderAll();
+    renderHistory();
+  </script>
+</body>
+</html>
